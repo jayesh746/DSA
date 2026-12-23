@@ -1,4 +1,4 @@
-name: Import GFG archive once
+name: Organize GFG solutions by difficulty and problem
 on:
   push:
     branches: [main]
@@ -6,65 +6,61 @@ on:
 permissions:
   contents: write
 jobs:
-  transfer:
-    if: github.event.created == false && github.actor == 'jayesh746'
+  categorize:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - name: Copy and verify archived solutions
+      - uses: actions/checkout@v5
+      - name: Put each question in its own folder
         run: |
-          git clone --depth 1 --branch main https://github.com/jayesh746/GeeksForGeeks-Solutions1.git "$RUNNER_TEMP/source"
           python3 - <<'PY'
           from pathlib import Path
-          import os, re, urllib.request, collections, shutil
-          src=Path(os.environ['RUNNER_TEMP'])/'source'
-          count=collections.Counter()
-          groups=set()
-          files=[]
-          def copy(p,level,relative,problem):
-              assert level in ('School','Basic','Easy','Medium','Hard')
-              assert not p.is_symlink() and p.resolve().is_relative_to(src)
-              dest=Path('Difficulty - '+level)/relative
-              assert not dest.is_absolute() and '..' not in dest.parts
-              dest.parent.mkdir(parents=True,exist_ok=True)
-              if dest.exists() and dest.read_bytes()!=p.read_bytes():
-                  dest=dest.with_name(dest.stem+' (archive)'+dest.suffix)
-              if not dest.exists(): shutil.copyfile(p,dest)
-              files.append((p,dest))
-              groups.add((level,problem))
-          fallback={'Binary Substrings with Corners as 1':'Easy','Check for Binary String':'Basic','Check if two strings are same or not':'Easy','Convert Sentence to Camel Case':'Easy','First Occurence':'Basic','Length of String':'Easy','Palindrome String':'Easy','Panagram Checking':'Easy','Remove a Character from a Given Position':'Easy','Remove all occurrences of a character in a string':'Easy','Reverse a String':'Basic','Search a Character in a String':'Easy'}
-          for p in sorted(src.rglob('*')):
-              r=p.relative_to(src)
-              if r.parts[0]=='.git' or not p.is_file() or str(r) in ['README.md','geeksforgeeks/stats.json']: continue
-              top=r.parts[0]
-              if top.startswith('Difficulty: '):
-                  copy(p,top.split(': ')[1],Path(*r.parts[1:]),r.parts[1])
-              elif top in ['GFG','geeksforgeeks']:
-                  copy(p,'Easy',Path(*r.parts[1:]),r.parts[1])
-              elif p.stem in fallback:
-                  level=fallback[p.stem]
-                  match=re.search(r'https://www[.]geeksforgeeks[.]org/problems/[a-zA-Z0-9_/-]+',p.read_text())
-                  result=None
-                  if match:
-                      try:
-                          html=urllib.request.urlopen(match[0],timeout=6).read().decode(errors='ignore')
-                          result=re.search(r'Difficulty\s*:?\s*(School|Basic|Easy|Medium|Hard)\b',re.sub('<[^>]+>','',html),re.I)
-                      except OSError: pass
-                  if result: level=result[1].title()
-                  print(p.stem,level,'verified' if result else 'fallback')
-                  copy(p,level,Path(p.name),p.stem)
-              else: raise ValueError(str(r))
-          assert files and all(a.read_bytes()==b.read_bytes() for a,b in files)
-          count.update(l for l,n in groups)
+          from collections import Counter
+          import re, os
+          roots=sorted(Path('.').glob('Difficulty - *'))
+          assert len(roots)==4
+          def inventory():
+              return Counter(f.read_bytes() for d in roots for f in d.rglob('*') if f.is_file() and f.name!='.gitkeep')
+          before=inventory()
+          names={'rearrange-to-make-arri-i':'Rearrange to Make arr[i] = i','remove-duplicates-sorted-array':'Remove Duplicates from Sorted Array','fizz-buzz':'Fizz Buzz','max-distance-between-same-elements':'Max Distance Between Same'}
+          basic=['Length of String','Palindrome String','Binary Substrings with Corners as 1']
+          def key(name): return re.sub('[^a-z0-9]','',name.lower())
+          for root in roots:
+              for p in list(root.iterdir()):
+                  if p.is_dir() and p.name in names:
+                      dest=root/names[p.name]
+                      if not dest.exists(): p.rename(dest)
+                      else:
+                          for child in p.iterdir():
+                              target=dest/child.name
+                              if target.exists(): target=dest/('Archived '+child.name)
+                              assert not target.exists()
+                              child.rename(target)
+                          p.rmdir()
+          for root in roots:
+              for p in list(root.iterdir()):
+                  if p.is_dir(): continue
+                  if p.name=='.gitkeep':
+                      assert p.stat().st_size==0
+                      p.unlink()
+                      continue
+                  title=names.get(p.stem,p.stem)
+                  if title==p.stem and p.suffix=='.cpp': title=title.replace('-',' ').title()
+                  base=Path('Difficulty - Basic') if title in basic else Path('Difficulty - Medium') if title=='Convert Sentence to Camel Case' else root
+                  folder=next((q for q in base.iterdir() if q.is_dir() and key(q.name)==key(title)),base/title)
+                  folder.mkdir(exist_ok=True)
+                  target=folder/('README.md' if p.suffix=='.md' else p.name)
+                  if target.exists(): target=folder/('Archived '+p.name)
+                  assert not target.exists()
+                  p.rename(target)
+          assert inventory()==before
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
-              print('Verified',len(files),'files across',len(groups),'problem entries.',file=f)
-              for k,v in sorted(count.items()): print('-',k,v,file=f)
+              print('Verified',sum(before.values()),'files with unchanged contents.',file=f)
+              for root in roots:
+                  assert all(p.is_dir() for p in root.iterdir())
+                  print('-',root.name,len(list(root.iterdir())),'folders, no loose files',file=f)
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- 'Difficulty - *'
-          if ! git diff --cached --quiet; then
-            git commit -m 'Import GFG problems and accepted solutions by difficulty'
-            git push origin HEAD:main
-          fi
+          git add -A -- 'Difficulty - *'
+          git commit -m 'Organize solutions into individual problem folders and correct GFG levels'
+          git push origin HEAD:main
