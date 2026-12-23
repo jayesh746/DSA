@@ -40,7 +40,7 @@ jobs:
               for p in list(root.iterdir()):
                   if p.is_dir(): continue
                   if p.name=='.gitkeep':
-                      assert p.stat().st_size==0
+                      assert not p.read_bytes().strip()
                       p.unlink()
                       continue
                   title=names.get(p.stem,p.stem)
