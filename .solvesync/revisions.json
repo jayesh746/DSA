@@ -2,7 +2,8 @@
   "version": 1,
   "days": {
     "2026-12-24": [
-      "check-for-disjoint-sets-or-arrays"
+      "check-for-disjoint-sets-or-arrays",
+      "max-distance-between-same-elements"
     ]
   }
 }
