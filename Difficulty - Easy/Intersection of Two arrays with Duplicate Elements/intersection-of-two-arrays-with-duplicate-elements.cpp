@@ -14,3 +14,4 @@ class Solution {
         return ans;
     }
 };
+// PracticePush | https://www.geeksforgeeks.org/problems/intersection-of-two-arrays-with-duplicate-elements/1 | 2026-12-26T09:07:47.249Z | 81f897cc-a0e3-4f26-9f83-3ba3aab4dd11
