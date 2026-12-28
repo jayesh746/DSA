@@ -38,4 +38,4 @@ class Solution {
         return head;
     }
 };
-// PracticePush | https://www.geeksforgeeks.org/problems/remove-every-kth-node/1 | 2026-12-26T09:38:19.730Z | df89cbea-09c9-423e-ad64-7ce38c1fc752
+// PracticePush | https://www.geeksforgeeks.org/problems/remove-every-kth-node/1 | 2026-12-28T16:23:36.241Z | f68f7e53-9229-4132-9acf-04e8f9662b1f
